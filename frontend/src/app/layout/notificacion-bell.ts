@@ -175,14 +175,10 @@ export class NotificacionBell implements OnInit {
   }
 
   protected marcarTodas() {
-    const pendientes = this.notificaciones().filter((n) => !n.leida);
-    if (pendientes.length === 0) return;
-
-    forkJoin(pendientes.map((n) => this.notificacionService.marcarLeida(n.id))).subscribe({
-      next: (actualizadas) => {
-        const porId = new Map(actualizadas.map((n) => [n.id, n]));
-        this.notificaciones.update((lista) => lista.map((n) => porId.get(n.id) ?? n));
-        this.noLeidas.update((total) => Math.max(0, total - actualizadas.length));
+    this.notificacionService.marcarTodasLeidas().subscribe({
+      next: () => {
+        this.notificaciones.update((lista) => lista.map((n) => ({ ...n, leida: true })));
+        this.noLeidas.set(0);
       },
     });
   }

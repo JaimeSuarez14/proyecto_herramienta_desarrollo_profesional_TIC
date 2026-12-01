@@ -126,6 +126,26 @@ class EvaluarIncidenciaTest(unittest.TestCase):
         self.assertEqual(alerta.tipo, "POR_VENCER")
         self.assertIn("Sin técnico asignado", alerta.mensaje)
 
+    def test_alerta_inmediata_sin_tecnico_con_umbral_cero(self):
+        ahora = datetime(2026, 1, 1, 0, 30, tzinfo=timezone.utc)
+        alerta = evaluar_incidencia(
+            incidencia(),
+            ahora=ahora,
+            horas_pendiente_sin_asignar=0,
+        )
+        self.assertIsNotNone(alerta)
+        self.assertEqual(alerta.tipo, "PENDIENTE")
+        self.assertIn("no tiene técnico", alerta.mensaje.lower())
+
+    def test_alerta_sin_tecnico_aunque_el_estado_no_sea_pendiente(self):
+        ahora = datetime(2026, 1, 1, 5, tzinfo=timezone.utc)
+        alerta = evaluar_incidencia(
+            incidencia(estado="ASIGNADA", tecnicoAsignado="Sin asignar"),
+            ahora=ahora,
+        )
+        self.assertIsNotNone(alerta)
+        self.assertEqual(alerta.tipo, "PENDIENTE")
+
     def test_no_alerta_si_ya_tiene_tecnico(self):
         ahora = datetime(2026, 1, 1, 5, tzinfo=timezone.utc)
         alerta = evaluar_incidencia(

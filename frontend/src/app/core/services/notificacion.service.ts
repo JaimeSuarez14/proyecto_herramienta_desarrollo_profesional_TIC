@@ -27,4 +27,8 @@ export class NotificacionService {
   marcarLeida(id: number) {
     return this.http.patch<Notificacion>(`${this.api}/notificaciones/${id}/leida`, null);
   }
+
+  marcarTodasLeidas() {
+    return this.http.patch<{ actualizadas: number }>(`${this.api}/notificaciones/leidas`, null);
+  }
 }

@@ -19,7 +19,6 @@ SLA_HORAS: dict[str, int] = {
 }
 
 ESTADOS_CERRADOS = {"RESUELTA", "CERRADA"}
-ESTADOS_SIN_ASIGNAR = {"PENDIENTE"}
 
 
 @dataclass(frozen=True)
@@ -98,9 +97,11 @@ def evaluar_incidencia(
     Prioridad de las reglas:
     1. VENCIMIENTO: ya superó el límite.
     2. POR_VENCER: está dentro de la ventana previa al límite.
-    3. PENDIENTE: sigue sin técnico después del tiempo configurado.
+    3. PENDIENTE: sigue sin técnico activo después del tiempo configurado.
 
     Así una incidencia sin técnico recibe la alerta más urgente que aplique.
+    Con `horas_pendiente_sin_asignar=0` la alerta por falta de técnico es
+    inmediata.
     """
     ahora = ahora or datetime.now(timezone.utc)
 
@@ -134,7 +135,7 @@ def evaluar_incidencia(
             )
             return Alerta("POR_VENCER", mensaje, limite, 0.0)
 
-    if estado in ESTADOS_SIN_ASIGNAR and tecnico is None:
+    if tecnico is None:
         creacion = parse_fecha(incidencia.get("fechaCreacion"))
         if creacion is not None:
             horas_pendiente = (ahora - creacion).total_seconds() / 3600

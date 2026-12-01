@@ -44,7 +44,9 @@ local de respaldo y la interfaz lo indica. Ver `docs/IA_OPENAI.md`.
 
 El detalle de la incidencia muestra las **alertas automáticas** generadas por
 el bot (`notificacion`) y resalta el actor `BOT` en el historial. Los técnicos
-y administradores pueden marcar una alerta como leída.
+y administradores disponen además de una **campana global** con contador de no
+leídas, aviso emergente para alertas nuevas y opción de marcar una o todas como
+leídas.
 
 El bot se ejecuta por separado desde `bot/`; ver `bot/README.md`.
 

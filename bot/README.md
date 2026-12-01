@@ -14,7 +14,7 @@ notificaciones al personal responsable.
 | Consultar incidencias periódicamente | `GET /api/incidencias` con paginación |
 | Detectar incidencias vencidas | `fechaLimite` o SLA por prioridad |
 | Detectar incidencias por vencer | ventana previa configurable (`BOT_HORAS_POR_VENCER`) |
-| Detectar pendientes sin asignar | estado `PENDIENTE` + horas configurables |
+| Detectar pendientes sin asignar | sin técnico activo + horas configurables (`0` = inmediato) |
 | Generar alertas | `POST /api/incidencias/{id}/notificaciones` |
 | Registrar trazabilidad | Historial con `actor_tipo = BOT` |
 | Enviar notificaciones | Correo SMTP (opcional) + registro en la plataforma |
@@ -38,8 +38,8 @@ Si la incidencia tiene `fechaLimite`, se usa esa fecha. Si no, se calcula
    límite de atención.
 2. **POR_VENCER:** está dentro de las `BOT_HORAS_POR_VENCER` horas previas al
    límite (4 por defecto).
-3. **PENDIENTE:** está en estado `PENDIENTE`, no tiene técnico y lleva más de
-   `BOT_HORAS_PENDIENTE` horas (4 por defecto).
+3. **PENDIENTE:** no tiene técnico activo y lleva más de `BOT_HORAS_PENDIENTE`
+   horas (0 por defecto, es decir, alerta inmediata).
 
 Si una incidencia cumple varias reglas, se envía la más urgente:
 `VENCIMIENTO` > `POR_VENCER` > `PENDIENTE`. El bot **no cambia el estado** de la
@@ -68,8 +68,8 @@ Copy-Item .env.example .env
 
 Editar `bot/.env` con la URL del backend y las credenciales de la cuenta BOT.
 Las credenciales por defecto son `bot.rpa` / `Bot123*`; cámbialas en producción.
-Los umbrales de alerta se ajustan con `BOT_HORAS_PENDIENTE` y
-`BOT_HORAS_POR_VENCER` (4 horas por defecto).
+Los umbrales de alerta se ajustan con `BOT_HORAS_PENDIENTE` (0 = aviso
+inmediato) y `BOT_HORAS_POR_VENCER` (4 horas por defecto).
 
 ---
 
@@ -112,8 +112,10 @@ Cada ejecución genera en `bot/reportes/`:
 - `rpa.log` — bitácora rotativa.
 
 Columnas del CSV: código, id, título, estado, prioridad, categoría, técnico,
-fecha de creación, fecha límite, horas vencidas, tipo de alerta, mensaje,
-notificación registrada, correo enviado y error.
+fecha de creación, fecha límite, horas vencidas, tipo de alerta, resultado,
+mensaje, notificación registrada, correo enviado y error. La columna `resultado`
+indica `REGISTRADA`, `YA_REGISTRADA`, `SIMULADA` o `ERROR`, de modo que el
+reporte no queda vacío cuando la alerta ya se había enviado ese mismo día.
 
 ---
 

@@ -53,7 +53,7 @@ La guía de instalación y ejecución está en [`bot/README.md`](../bot/README.m
 |---|---|
 | `VENCIMIENTO` | La incidencia no está resuelta/cerrada y superó su límite |
 | `POR_VENCER` | Está dentro de las `BOT_HORAS_POR_VENCER` horas previas al límite (4 por defecto) |
-| `PENDIENTE` | Está `PENDIENTE`, sin técnico, y superó las horas configuradas (4 por defecto) |
+| `PENDIENTE` | No tiene técnico activo y superó `BOT_HORAS_PENDIENTE` (0 por defecto = inmediato) |
 
 Cuando varias reglas aplican, el bot envía la más urgente:
 `VENCIMIENTO` > `POR_VENCER` > `PENDIENTE`. El bot **no modifica** el estado,
@@ -70,6 +70,7 @@ la categoría ni la prioridad. Solo alerta.
 | `GET` | `/api/notificaciones` | TECNICO, ADMIN | Lista paginada de alertas recientes |
 | `GET` | `/api/notificaciones/no-leidas` | TECNICO, ADMIN | Total de alertas no leídas |
 | `PATCH` | `/api/notificaciones/{id}/leida` | TECNICO, ADMIN | Marca una alerta como leída |
+| `PATCH` | `/api/notificaciones/leidas` | TECNICO, ADMIN | Marca todas las alertas pendientes como leídas |
 
 ### Ejemplo de registro
 
@@ -119,8 +120,11 @@ Cada ejecución genera en `bot/reportes/`:
 - `rpa.log` con la bitácora.
 
 El reporte incluye código, título, estado, prioridad, categoría, técnico,
-fechas, horas vencidas, tipo de alerta, si se registró en el sistema y si se
-envió por correo.
+fechas, horas vencidas, tipo de alerta, resultado (`REGISTRADA`,
+`YA_REGISTRADA`, `SIMULADA` o `ERROR`), si se registró en el sistema y si se
+envió por correo. Las alertas ya registradas ese mismo día también aparecen en
+el CSV/JSON como `YA_REGISTRADA`; así el reporte no queda vacío por la
+idempotencia.
 
 ---
 

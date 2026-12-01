@@ -63,7 +63,7 @@ toman de las variables `APP_*_PASSWORD`.
 | `JWT_SECRET` | Recomendada | Clave de firma JWT (≥ 32 caracteres) |
 | `OPENAI_API_KEY` | No | Sin clave se usa el clasificador local |
 | `BOT_INTERVAL` | No | Segundos entre revisiones del bot (3600 por defecto) |
-| `BOT_HORAS_PENDIENTE` | No | Horas sin técnico antes de alertar (4 por defecto) |
+| `BOT_HORAS_PENDIENTE` | No | Horas sin técnico antes de alertar (0 por defecto = inmediato) |
 | `BOT_HORAS_POR_VENCER` | No | Horas de anticipación para avisar que está por vencer (4 por defecto) |
 | `SMTP_*` | No | Si `SMTP_HOST` está vacío, el bot solo registra alertas |
 

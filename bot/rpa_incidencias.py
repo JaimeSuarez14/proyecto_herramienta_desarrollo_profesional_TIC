@@ -59,9 +59,9 @@ def cargar_config() -> Config:
     return Config(
         api_url=os.getenv("API_URL", "http://localhost:8080").strip(),
         username=os.getenv("BOT_USERNAME", "bot.rpa").strip(),
-        password=os.getenv("BOT_PASSWORD", "Bot123*"),
+        password=os.getenv("BOT_PASSWORD", "12345678"),
         interval=int(os.getenv("BOT_INTERVAL", "0")),
-        horas_pendiente=float(os.getenv("BOT_HORAS_PENDIENTE", "4")),
+        horas_pendiente=float(os.getenv("BOT_HORAS_PENDIENTE", "0")),
         horas_por_vencer=float(os.getenv("BOT_HORAS_POR_VENCER", "4")),
         page_size=int(os.getenv("BOT_PAGE_SIZE", "100")),
         output_dir=output_dir,
@@ -135,6 +135,7 @@ def escribir_reporte(
         "fecha_limite",
         "horas_vencidas",
         "tipo_alerta",
+        "resultado",
         "mensaje",
         "notificacion_registrada",
         "email_enviado",
@@ -151,6 +152,33 @@ def escribir_reporte(
         json.dump(registros, archivo, ensure_ascii=False, indent=2)
 
     return ruta_csv, ruta_json
+
+
+def construir_registro(
+    incidencia: dict[str, Any],
+    alerta: Alerta,
+    *,
+    resultado: str,
+    email_enviado: bool = False,
+) -> dict[str, Any]:
+    return {
+        "codigo": incidencia.get("codigo"),
+        "id": incidencia.get("id"),
+        "titulo": incidencia.get("titulo"),
+        "estado": incidencia.get("estado"),
+        "prioridad": incidencia.get("prioridad"),
+        "categoria": incidencia.get("categoria"),
+        "tecnico": incidencia.get("tecnicoAsignado") or "Sin asignar",
+        "fecha_creacion": incidencia.get("fechaCreacion"),
+        "fecha_limite": incidencia.get("fechaLimite"),
+        "horas_vencidas": alerta.horas_vencidas,
+        "tipo_alerta": alerta.tipo,
+        "resultado": resultado,
+        "mensaje": alerta.mensaje,
+        "notificacion_registrada": False,
+        "email_enviado": email_enviado,
+        "error": "",
+    }
 
 
 def construir_correo(
@@ -211,7 +239,8 @@ def ejecutar(config: Config, dry_run: bool, forzar: bool, sin_email: bool) -> in
     )
 
     estado = cargar_estado(config.state_file)
-    pendientes: list[tuple[dict[str, Any], Alerta]] = []
+    nuevas: list[tuple[dict[str, Any], Alerta]] = []
+    omitidas: list[tuple[dict[str, Any], Alerta]] = []
     for incidencia, alerta in alertas:
         clave = clave_alerta(incidencia, alerta, ahora)
         if not forzar and clave in estado:
@@ -220,43 +249,35 @@ def ejecutar(config: Config, dry_run: bool, forzar: bool, sin_email: bool) -> in
                 incidencia.get("codigo"),
                 alerta.tipo,
             )
-            continue
-        pendientes.append((incidencia, alerta))
-
-    if not pendientes:
-        ruta_csv, ruta_json = escribir_reporte([], config.output_dir, ahora)
-        LOG.info("No hay alertas nuevas para registrar")
-        LOG.info("Reporte CSV: %s", ruta_csv)
-        LOG.info("Reporte JSON: %s", ruta_json)
-        cliente.cerrar()
-        return 0
+            omitidas.append((incidencia, alerta))
+        else:
+            nuevas.append((incidencia, alerta))
 
     email_enviado = False
-    if not dry_run and not sin_email and notificador.configurado:
-        asunto, cuerpo = construir_correo(pendientes, ahora)
+    if nuevas and not dry_run and not sin_email and notificador.configurado:
+        asunto, cuerpo = construir_correo(nuevas, ahora)
         email_enviado = notificador.enviar(asunto, cuerpo)
-    elif not dry_run and not sin_email:
+    elif nuevas and not dry_run and not sin_email:
         LOG.info("Correo no configurado; las alertas solo se registrarán en el sistema")
 
     registros: list[dict[str, Any]] = []
-    for incidencia, alerta in pendientes:
-        registro: dict[str, Any] = {
-            "codigo": incidencia.get("codigo"),
-            "id": incidencia.get("id"),
-            "titulo": incidencia.get("titulo"),
-            "estado": incidencia.get("estado"),
-            "prioridad": incidencia.get("prioridad"),
-            "categoria": incidencia.get("categoria"),
-            "tecnico": incidencia.get("tecnicoAsignado") or "Sin asignar",
-            "fecha_creacion": incidencia.get("fechaCreacion"),
-            "fecha_limite": incidencia.get("fechaLimite"),
-            "horas_vencidas": alerta.horas_vencidas,
-            "tipo_alerta": alerta.tipo,
-            "mensaje": alerta.mensaje,
-            "notificacion_registrada": False,
-            "email_enviado": email_enviado,
-            "error": "",
-        }
+    for incidencia, alerta in omitidas:
+        registros.append(
+            construir_registro(
+                incidencia,
+                alerta,
+                resultado="YA_REGISTRADA",
+                email_enviado=False,
+            )
+        )
+
+    for incidencia, alerta in nuevas:
+        registro = construir_registro(
+            incidencia,
+            alerta,
+            resultado="SIMULADA" if dry_run else "PENDIENTE",
+            email_enviado=email_enviado,
+        )
 
         if dry_run:
             LOG.info("[DRY-RUN] %s: %s", incidencia.get("codigo"), alerta.mensaje)
@@ -272,9 +293,11 @@ def ejecutar(config: Config, dry_run: bool, forzar: bool, sin_email: bool) -> in
                 canal=canal,
             )
             registro["notificacion_registrada"] = True
+            registro["resultado"] = "REGISTRADA"
             estado[clave_alerta(incidencia, alerta, ahora)] = ahora.isoformat()
             LOG.info("Alerta registrada para %s (%s)", incidencia.get("codigo"), alerta.tipo)
         except (ApiError, KeyError, ValueError) as exc:
+            registro["resultado"] = "ERROR"
             registro["error"] = str(exc)
             LOG.error(
                 "No se pudo registrar la alerta de %s: %s",
@@ -289,6 +312,10 @@ def ejecutar(config: Config, dry_run: bool, forzar: bool, sin_email: bool) -> in
     ruta_csv, ruta_json = escribir_reporte(registros, config.output_dir, ahora)
     LOG.info("Reporte CSV: %s", ruta_csv)
     LOG.info("Reporte JSON: %s", ruta_json)
+    if not alertas:
+        LOG.info("No se detectaron alertas en esta revisión")
+    elif not nuevas:
+        LOG.info("No hay alertas nuevas; el reporte incluye las ya registradas hoy")
 
     cliente.cerrar()
     errores = sum(1 for registro in registros if registro["error"])

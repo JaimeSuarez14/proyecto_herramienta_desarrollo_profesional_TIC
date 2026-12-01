@@ -202,11 +202,11 @@ prompts, pruebas y consideraciones de seguridad.
 - Detecta vencimientos usando `fechaLimite` o el SLA por prioridad
   (CRITICA 8 h, ALTA 24 h, MEDIA 48 h, BAJA 72 h).
 - Avisa cuando una incidencia está por vencer (`BOT_HORAS_POR_VENCER`, 4 h).
-- Detecta incidencias `PENDIENTE` sin técnico después de 4 horas.
+- Detecta incidencias sin técnico activo; con `BOT_HORAS_PENDIENTE=0` alerta de inmediato.
 - Registra cada alerta en la tabla `notificacion` y en el historial con
   `actor_tipo = BOT`.
 - Envía un correo al equipo de soporte si SMTP está configurado.
-- Genera reportes CSV/JSON y evita alertas duplicadas el mismo día.
+- Genera reportes CSV/JSON; evita alertas duplicadas el mismo día y muestra las omitidas como `YA_REGISTRADA`.
 
 La interfaz muestra las alertas en el detalle de cada incidencia, resalta el
 actor `BOT` en el historial y ofrece una campana global para `TECNICO` y
