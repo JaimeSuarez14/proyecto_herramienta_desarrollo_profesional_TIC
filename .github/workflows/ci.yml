@@ -47,7 +47,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Permisos del wrapper
-        run: chmod +x gradlew
+        run: chmod +x backend/gradlew
 
       - name: Compilar y ejecutar pruebas
         env:
