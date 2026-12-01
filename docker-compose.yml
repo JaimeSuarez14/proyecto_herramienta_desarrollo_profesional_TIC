@@ -1,0 +1,118 @@
+# ============================================================
+# Sistema Inteligente de Gestión y Automatización de Incidencias TI
+# Orquestación completa: PostgreSQL + Backend + Frontend + Bot RPA
+#
+# Uso:
+#   Copy-Item .env.example .env   # completar contraseñas
+#   docker compose up --build
+# ============================================================
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: incidencias-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sistema_incidencias_db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD en el archivo .env}
+    ports:
+      # 5433 en el host para no chocar con un PostgreSQL local en 5432.
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - incidencias
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: incidencias-backend:local
+    container_name: incidencias-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-sistema_incidencias_db}
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD en el archivo .env}
+      SPRING_JPA_SHOW_SQL: "false"
+      JWT_SECRET: ${JWT_SECRET:-bWktY2xhdmUtc3VwZXItc2VjcmV0YS1kZS1kZXNhcnJvbGxvLTEyMzQ1Njc4OTA}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      OPENAI_FALLBACK_ENABLED: ${OPENAI_FALLBACK_ENABLED:-true}
+      APP_SEED_ENABLED: ${APP_SEED_ENABLED:-true}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:-Admin123*}
+      APP_TECNICO_PASSWORD: ${APP_TECNICO_PASSWORD:-Tecnico123*}
+      APP_BOT_PASSWORD: ${APP_BOT_PASSWORD:-Bot123*}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    networks:
+      - incidencias
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: incidencias-frontend:local
+    container_name: incidencias-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    networks:
+      - incidencias
+
+  bot:
+    build:
+      context: ./bot
+      dockerfile: Dockerfile
+    image: incidencias-bot:local
+    container_name: incidencias-bot
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_URL: http://backend:8080
+      BOT_USERNAME: ${BOT_USERNAME:-bot.rpa}
+      BOT_PASSWORD: ${BOT_PASSWORD:-Bot123*}
+      BOT_INTERVAL: ${BOT_INTERVAL:-3600}
+      BOT_HORAS_PENDIENTE: ${BOT_HORAS_PENDIENTE:-4}
+      BOT_HORAS_POR_VENCER: ${BOT_HORAS_POR_VENCER:-4}
+      BOT_PAGE_SIZE: ${BOT_PAGE_SIZE:-100}
+      BOT_OUTPUT_DIR: /app/reportes
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_TO: ${SMTP_TO:-}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
+    command: ["python", "rpa_incidencias.py", "--interval", "${BOT_INTERVAL:-3600}"]
+    volumes:
+      - bot_reportes:/app/reportes
+    networks:
+      - incidencias
+
+volumes:
+  pgdata:
+    name: incidencias-pgdata
+  bot_reportes:
+    name: incidencias-bot-reportes
+
+networks:
+  incidencias:
+    name: incidencias-net
+    driver: bridge
