@@ -47,7 +47,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Permisos del wrapper
-        run: chmod +x backend/gradlew
+        run: chmod +x gradlew
+        working-directory: ./backend  # <--- AÑADIDO
+
 
       - name: Compilar y ejecutar pruebas
         env:
@@ -58,6 +60,7 @@ jobs:
           OPENAI_FALLBACK_ENABLED: "true"
           APP_SEED_ENABLED: "true"
         run: ./gradlew test --no-daemon --stacktrace
+        working-directory: ./backend 
 
       - name: Publicar reporte de pruebas
         if: always()
